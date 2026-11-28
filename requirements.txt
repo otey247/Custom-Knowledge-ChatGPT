@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+httpx2==2.16.2
+openai==3.60.0
+pypdf==7.2.0
+python-dotenv==1.2.4
