@@ -19,13 +19,25 @@ export function QuestionStart({ documents, canAsk, hasDraft, onPick }) {
   </section>;
 }
 
-function Recovery({ turn, busy, canAsk, onRetry, onRevise }) {
+function ModelDisclosure({ model, mode, id }) {
+  if (!model) return null;
+  const endpoint = {
+    ollama: "Ollama on this computer",
+    openai: "the configured OpenAI endpoint",
+  }[model.provider] || "the " + model.label + " API";
+  return <p className="field-help request-note" id={id}>
+    Folio sends your question and selected passages to {endpoint}.
+    {mode === "hybrid" && " Hybrid search also uses the OpenAI embeddings endpoint for questions and uncached document passages."}
+  </p>;
+}
+
+function Recovery({ turn, busy, canAsk, onRetry, onRevise, retryAvailable, selectedModel, mode }) {
   const [revision, setRevision] = useState(null);
   const id = "revise-" + turn.id;
   const editId = "edit-" + turn.id;
   return <>
     <div className="recovery-actions">
-      {turn.error && <button className="button" disabled={busy || !canAsk} onClick={onRetry}>Retry question</button>}
+      {turn.error && retryAvailable && <button className="button" disabled={busy || !canAsk} onClick={onRetry}>Retry question</button>}
       <button id={editId} className="button" disabled={busy || !canAsk || revision !== null}
         onClick={() => setRevision(turn.question)}>Edit question</button>
     </div>
@@ -36,6 +48,8 @@ function Recovery({ turn, busy, canAsk, onRetry, onRevise }) {
       setRevision(null);
     }}>
       <label htmlFor={id}>Revised question</label>
+      {selectedModel && <p className="field-help">Answer model · {selectedModel.label} · {selectedModel.name}</p>}
+      <ModelDisclosure model={selectedModel} mode={mode} />
       <textarea autoFocus id={id} rows={3} required maxLength={8000} value={revision}
         onChange={event => setRevision(event.target.value)} />
       <div className="recovery-actions">
@@ -49,12 +63,13 @@ function Recovery({ turn, busy, canAsk, onRetry, onRevise }) {
   </>;
 }
 
-export function ChatThread({ turns, onSource, onRetry, onRevise, busy, canAsk }) {
+export function ChatThread({ turns, onSource, onRetry, onRevise, busy, canAsk, models, selectedModel, mode }) {
   return <section className="chat-thread" aria-label="Conversation">
     {turns.map(turn => <article className="turn" key={turn.id}>
       <h2 className="user-message" id={"question-" + turn.id} tabIndex={-1}>
         <span className="sr-only">Question </span>{turn.question}
       </h2>
+      <p className="turn-model">{turn.model.label} · {turn.model.name}</p>
       <div className="assistant-message">
         <BookOpen className="answer-mark" aria-hidden="true" />
         <div className="answer-content">
@@ -66,7 +81,8 @@ export function ChatThread({ turns, onSource, onRetry, onRevise, busy, canAsk })
               {turn.error ? <Status error>{turn.error}</Status> : <p className="no-evidence">
                 The documents don’t provide enough evidence to answer this question. Try naming a document or adding a specific detail.
               </p>}
-              <Recovery turn={turn} busy={busy} canAsk={canAsk} onRetry={() => onRetry(turn)} onRevise={onRevise} />
+              <Recovery turn={turn} busy={busy} canAsk={canAsk} onRetry={() => onRetry(turn)} onRevise={onRevise}
+                retryAvailable={models.some(model => model.id === turn.model.id)} selectedModel={selectedModel} mode={mode} />
             </>
             : <>
               {turn.answer.claims.map((claim, i) => <p className="claim" key={i}>{claim.text}
@@ -84,17 +100,23 @@ export function ChatThread({ turns, onSource, onRetry, onRevise, busy, canAsk })
   </section>;
 }
 
-export function Composer({ text, setText, onSend, busy, inputRef, canAsk, mode }) {
+export function Composer({ text, setText, onSend, busy, inputRef, canAsk, mode, models, selectedModel, onModelChange, onReload }) {
   return <form className="composer" onSubmit={event => { event.preventDefault(); onSend(); }}>
+    {selectedModel && <div className="model-choice">
+      <label htmlFor="answer-model">Answer model</label>
+      <div className="model-controls">
+        <select id="answer-model" value={selectedModel.id} onChange={event => onModelChange(event.target.value)}
+          aria-describedby="request-note">
+          {models.map(model => <option key={model.id} value={model.id}>{model.label} · {model.name}</option>)}
+        </select>
+        <button type="button" className="text-action" onClick={onReload}>Refresh models</button>
+      </div>
+    </div>}
     <label htmlFor="question">Your question</label>
     <p className="field-help" id="question-help">Folio answers each question on its own.</p>
-    {mode && <p className="field-help request-note" id="request-note">
-      {mode === "hybrid"
-        ? "Hybrid search sends your question and document text to OpenAI for search and answers."
-        : "OpenAI receives your question and the passages selected for the answer."}
-    </p>}
+    <ModelDisclosure model={selectedModel} mode={mode} id="request-note" />
     <div className="question-field">
-      <textarea ref={inputRef} id="question" aria-describedby={mode ? "question-help request-note" : "question-help"}
+      <textarea ref={inputRef} id="question" aria-describedby={selectedModel ? "question-help request-note" : "question-help"}
         rows={3} maxLength={8000} value={text} onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

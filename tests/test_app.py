@@ -8,6 +8,7 @@ import httpx2
 
 import app
 from knowledge import Chunk
+from model_providers import AnswerModel
 
 
 class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
@@ -26,8 +27,8 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         (self.dist / "index.html").write_text("<title>React app</title>", encoding="utf-8")
         (root / "private.txt").write_text("private source", encoding="utf-8")
 
-    async def server(self, provider=None, mode="lexical"):
-        backend = app.create_app(self.chunks, client=provider, mode=mode, static_dir=self.dist)
+    async def server(self, provider=None, mode="lexical", **options):
+        backend = app.create_app(self.chunks, client=provider, mode=mode, static_dir=self.dist, **options)
         client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=backend), base_url="http://127.0.0.1:8000")
         self.addAsyncCleanup(client.aclose)
         return client
@@ -43,6 +44,7 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res.headers["Cache-Control"], "no-store")
         self.assertEqual(res.json(), {
             "model": "gpt-6.2-sol", "mode": "lexical", "configured": False,
+            "models": [], "default_model_id": None, "setup_message": app.MODEL_REQUIRED,
             "documents": [{"name": "guide.txt", "chunks": 1, "format": "txt"},
                           {"name": "pickup.md", "chunks": 2, "format": "md"}],
         })
@@ -62,14 +64,48 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await client.post("/api/ask", json={"question": "astronomy"})).json(), app.NO_EVIDENCE)
         res = await client.post("/api/ask", json={"question": "pickup"})
         self.assertEqual(res.status_code, 503)
-        self.assertIn("OPENAI_API_KEY", res.json()["detail"])
+        self.assertEqual(app.MODEL_REQUIRED, res.json()["detail"])
 
     async def test_hybrid_without_key_keeps_library_available(self):
-        client = await self.server(mode="hybrid")
-        self.assertEqual((await client.get("/api/workspace")).status_code, 200)
+        local = AnswerModel("ollama", "local", Mock())
+        client = await self.server(mode="hybrid", models=[local])
+        metadata = (await client.get("/api/workspace")).json()
+        self.assertFalse(metadata["configured"])
+        self.assertEqual(metadata["default_model_id"], local.id)
         res = await client.post("/api/ask", json={"question": "astronomy"})
         self.assertEqual(res.status_code, 503)
         self.assertIn("Hybrid retrieval", res.json()["detail"])
+        local.generate.assert_not_called()
+
+    async def test_explicit_model_and_default_route_to_exact_provider_without_fallback(self):
+        first = AnswerModel("anthropic", "claude-example", Mock(return_value='{"claims":[]}'))
+        second = AnswerModel("gemini", "gemini-example", Mock(return_value='{"claims":[]}'))
+        client = await self.server(models=[first, second], default_model_id=second.id)
+        metadata = (await client.get("/api/workspace")).json()
+        self.assertEqual(metadata["default_model_id"], second.id)
+        self.assertEqual(metadata["models"], [first.metadata(), second.metadata()])
+        for fields in ({}, {"model_id": first.id}):
+            self.assertEqual((await client.post("/api/ask", json={"question": "pickup", **fields})).status_code, 200)
+        first.generate.assert_called_once()
+        second.generate.assert_called_once()
+        res = await client.post("/api/ask", json={"question": "pickup", "model_id": "ollama:unknown"})
+        self.assertEqual(res.status_code, 422)
+        first.generate.assert_called_once()
+        second.generate.assert_called_once()
+        first.generate.side_effect = RuntimeError("private upstream details")
+        res = await client.post("/api/ask", json={"question": "pickup", "model_id": first.id})
+        self.assertEqual(res.status_code, 502)
+        self.assertIn("Claude", res.json()["detail"])
+        self.assertNotIn("private upstream details", res.text)
+        second.generate.assert_called_once()
+
+    async def test_local_answer_keeps_citations_without_openai(self):
+        local = AnswerModel("ollama", "local", Mock(return_value='{"claims":[{"text":"Pickup is Friday.","sources":[1]}]}'))
+        client = await self.server(models=[local])
+        res = await client.post("/api/ask", json={"question": "Friday pickup", "model_id": local.id})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["sources"][0]["source"], "pickup.md")
+        self.assertEqual(json.loads(local.generate.call_args.args[0])["question"], "Friday pickup")
 
     async def test_citations_resolve_to_only_used_passages(self):
         self.answer([{"text": "Pickup is Friday.", "sources": [1, 1]}])
