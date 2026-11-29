@@ -85,6 +85,7 @@ You can browse or switch conversations while an answer is pending. Folio keeps t
 | Symptom | What to check |
 | --- | --- |
 | The home page asks for a frontend build | From `web/`, run `npm ci` and `npm run build`. Restart the Python process so it mounts `web/dist/` at the root. |
+| Port 8000 is in use or opens another app | Set `PORT=8001` in `.env.local` if port 8001 is free. Restart Folio and open the URL printed by Uvicorn. |
 | A document is missing | Check `KNOWLEDGE_DIR`, filename extension, and whether the entry is hidden or linked. Restart after changes. |
 | A scan or encrypted PDF stops startup | Supply a text-based copy with readable text on each page. |
 | The library opens but Ask Folio is disabled | Check that there is an indexed document and a nonempty question. If the setup message asks for a key, set `OPENAI_API_KEY` in the server environment or root `.env.local` and restart. |

@@ -44,7 +44,7 @@ npm --prefix web run build
 python app.py
 ```
 
-Open Folio and choose **Source library** to see two sample documents. Browsing works without a key in the default retrieval mode. To enable answers, copy `.env.example` to `.env.local`, set `OPENAI_API_KEY`, and restart the server. Select a sample question to put it in the editor, then choose **Ask Folio**. [Open Folio on localhost](http://127.0.0.1:8000) · [Example configuration](.env.example)
+Open the URL printed by the server and choose **Source library** to see two sample documents. Browsing works without a key in the default retrieval mode. To enable answers, copy `.env.example` to `.env.local`, set `OPENAI_API_KEY`, and restart the server. Select a sample question to put it in the editor, then choose **Ask Folio**. [Default localhost URL](http://127.0.0.1:8000) · [Example configuration](.env.example)
 
 ## Prerequisites and compatibility
 
