@@ -1,12 +1,12 @@
 # Folio · Custom Knowledge ChatGPT
 
-Folio is a local workspace for asking questions about a folder of documents. Browse the collection, ask a question, and check each cited passage against its source. Two short documents from a fictional repair café let you try it before adding your own files.
+Folio helps people working with a local document collection find facts and check the evidence. Browse your files, ask a question, and open a citation to read the passage behind the answer.
 
 ## See it in action
 
-![Folio’s local document workspace with the sample repair café collection](guides/assets/folio-workspace.webp)
+![Folio shows the parts bin answer RC-17, its numbered citation, and the supporting passage from workshop-notes.txt](guides/assets/folio-workspace.webp)
 
-**What is the label on the orange parts bin?** With the sample collection, GPT-6.2 Sol returned **RC-17** and cited `[1]`, pointing to `workshop-notes.txt`, chunk 1. The passage reads “The orange parts bin is labeled RC-17.” [Read the sample document](docs/workshop-notes.txt)
+Ask **“What is the label on the orange parts bin?”** using the sample repair café documents. The supporting passage in `workshop-notes.txt`, chunk 1, gives the label **RC-17**. The screenshot shows the running app with a repeatable sample response. [Read the workshop notes](docs/workshop-notes.txt)
 
 You can reproduce the retrieval step without an API key.
 
@@ -21,9 +21,9 @@ PASS  Which constellations are visible from Antarctica? -> no match
 
 ## Key capabilities
 
-- Browse Markdown, plain text, JSON, and text-based PDFs in one collection. PDF citations include the page number.
-- Search locally with BM25 keyword ranking. Enable hybrid retrieval to include passages with similar meaning even when the wording differs.
-- Ask a question and inspect the evidence for individual claims. Folio checks that each citation identifies a retrieved passage and reports insufficient evidence when retrieval finds nothing or the model declines to answer.
+- Filter documents by filename and read indexed Markdown, plain text, JSON, and text-based PDFs. PDF citations include the page number.
+- Inspect a cited passage or read the rest of its document. Folio verifies that each citation refers to a retrieved passage. Use the passage to judge whether it supports the claim.
+- Edit a question after an insufficient-evidence response, or retry a failed request. Drafts and conversations stay in the current browser tab.
 
 ## Quick start
 
@@ -35,18 +35,16 @@ cd Custom-Knowledge-ChatGPT
 python -m venv .venv
 ```
 
-Activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash or Zsh. Then install the backend, build the workspace, and start the server.
+Activate it with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash or Zsh. Then install, build, and start Folio from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
-cd web
-npm ci
-npm run build
-cd ..
+npm --prefix web ci
+npm --prefix web run build
 python app.py
 ```
 
-Open [Folio on localhost](http://127.0.0.1:8000) to browse the two sample documents. Lexical mode supports browsing without credentials. To generate an answer, put `OPENAI_API_KEY` in the server environment or the repository root’s `.env.local`, restart the server, and ask the orange-bin question above. Stop the server with Ctrl+C.
+Open Folio and choose **Source library** to see two sample documents. Browsing works without a key in the default retrieval mode. To enable answers, copy `.env.example` to `.env.local`, set `OPENAI_API_KEY`, and restart the server. Select a sample question to put it in the editor, then choose **Ask Folio**. [Open Folio on localhost](http://127.0.0.1:8000) · [Example configuration](.env.example)
 
 ## Prerequisites and compatibility
 
@@ -62,14 +60,12 @@ Folio defaults to `gpt-6.2-sol`. Set `OPENAI_MODEL=gpt-6.2-astra` to try a more 
 
 ```mermaid
 flowchart LR
-    Corpus[Document folder] --> Index[Local passages and locators]
-    Index --> Search[Retrieval]
     Browser[React workspace] <--> API[FastAPI on localhost]
+    Corpus[Document folder] --> Search[Local passage index and ranking]
     API --> Search
     Search -. Hybrid mode .-> Embeddings[OpenAI Embeddings API]
-    Search --> Evidence[Ranked evidence]
-    Evidence --> Model[OpenAI Responses API]
-    Model --> Citations[Citation checks]
+    Search --> Model[OpenAI Responses API]
+    Model --> Citations[Citation ID validation]
     Citations --> API
 ```
 
@@ -85,17 +81,18 @@ python -m evals.retrieval
 python scripts/validate_readme.py README.md --check-linked-docs
 ```
 
-For frontend changes, run `npm ci` and `npm run build` in `web/`, then open the workspace served by `python app.py`. CI runs the Python checks across all three listed versions and builds the React app. [CI workflow](.github/workflows/checks.yml)
+For frontend changes, build the app and exercise the affected workflow in a browser. CI runs the Python checks across the listed versions and builds the React app. [Workspace review](guides/workspace-review.md) · [CI workflow](.github/workflows/checks.yml)
 
 ## Configuration and security
 
-The default corpus lives in `docs/`. To use private files, point `KNOWLEDGE_DIR` at a separate directory and restart. The server binds to loopback. Browsers with access to the service can read the corpus.
+Point `KNOWLEDGE_DIR` at your collection and restart. The server binds to loopback, and anyone who can reach the local service can read the corpus. Keep the API key in the server environment or Git-ignored `.env.local`.
 
 In lexical mode, answer generation sends the current question, source locators, and selected passages to OpenAI. In hybrid mode, Folio also sends uncached passage text and each search query to the Embeddings API. The API key belongs in the server environment. [Settings and cache lifecycle](guides/operations.md#configuration) · [Security](SECURITY.md)
 
 ## Documentation and support
 
 - [Operations, migration, and troubleshooting](guides/operations.md)
+- [Workspace walkthrough and verification coverage](guides/workspace-review.md)
 - [Sample visitor guide](docs/visitor-guide.md) and [workshop notes](docs/workshop-notes.txt)
 - [Report a bug](https://github.com/otey247/Custom-Knowledge-ChatGPT/issues) or [report a security concern](SECURITY.md#reporting-a-vulnerability)
 

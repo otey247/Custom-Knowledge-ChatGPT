@@ -1,44 +1,82 @@
-import React from "react";
-import { ArrowUp, BookOpen, Clock, FileText, Info, Layers, Package, Search, Ticket } from "lucide-react";
+import React, { useState } from "react";
+import { BookOpen } from "lucide-react";
 import { Status } from "./Library.jsx";
 
-export function Welcome({ documents, onPick }) {
+const examples = [
+  "When does intake close?",
+  "What is the label on the orange parts bin?",
+  "What should I bring to collect a repaired item?",
+];
+
+export function QuestionStart({ documents, canAsk, hasDraft, onPick }) {
   const names = new Set(documents.map(doc => doc.name));
-  const suggestions = names.has("visitor-guide.md") && names.has("workshop-notes.txt")
-    ? [[Clock, "When does repair intake close?"], [Ticket, "How do I collect a repaired item?"], [Package, "Where is the orange parts bin stored?"]]
-    : [[Search, "Find a specific detail", "Where do the documents describe "], [Layers, "Compare two sources", "How do the sources differ on "], [BookOpen, "Explain a term", "What do the documents say about "]];
-  return <section className="welcome" aria-labelledby="welcome-title">
-    <img className="hero-image" src="/library.webp" alt="Architectural illustration of a library" />
-    <h1 className="welcome-title" id="welcome-title">Ask your <em>library.</em></h1>
-    <p className="welcome-description">Explore your documents in conversation. Follow each answer back to its source.</p>
-    <h2 className="suggestion-label">Try a question</h2>
-    <div className="suggestions">{suggestions.map(([Icon, label, prompt]) =>
-      <button key={label} className="suggestion" onClick={() => onPick(prompt || label, !prompt)}>
-        <span className="suggestion-icon"><Icon size={19} aria-hidden="true" /></span>
-        <span className="suggestion-text">{label}</span>
-      </button>)}</div>
+  if (!canAsk || hasDraft || !names.has("visitor-guide.md") || !names.has("workshop-notes.txt")) return null;
+  return <section className="examples" aria-labelledby="example-title">
+    <h2 id="example-title">Sample questions</h2>
+    <ul>{examples.map(question => <li key={question}>
+      <button className="example" onClick={() => onPick(question)}>{question}</button>
+    </li>)}</ul>
   </section>;
 }
 
-export function ChatThread({ turns, onSource, onRetry }) {
+function Recovery({ turn, busy, canAsk, onRetry, onRevise }) {
+  const [revision, setRevision] = useState(null);
+  const id = "revise-" + turn.id;
+  const editId = "edit-" + turn.id;
+  return <>
+    <div className="recovery-actions">
+      {turn.error && <button className="button" disabled={busy || !canAsk} onClick={onRetry}>Retry question</button>}
+      <button id={editId} className="button" disabled={busy || !canAsk || revision !== null}
+        onClick={() => setRevision(turn.question)}>Edit question</button>
+    </div>
+    {revision !== null && <form className="revision" onSubmit={event => {
+      event.preventDefault();
+      if (!revision.trim() || busy || !canAsk) return;
+      onRevise(revision);
+      setRevision(null);
+    }}>
+      <label htmlFor={id}>Revised question</label>
+      <textarea autoFocus id={id} rows={3} required maxLength={8000} value={revision}
+        onChange={event => setRevision(event.target.value)} />
+      <div className="recovery-actions">
+        <button className="button primary" disabled={!revision.trim() || busy || !canAsk}>Ask revised question</button>
+        <button className="button" type="button" onClick={() => {
+          setRevision(null);
+          requestAnimationFrame(() => document.getElementById(editId)?.focus());
+        }}>Cancel edit</button>
+      </div>
+    </form>}
+  </>;
+}
+
+export function ChatThread({ turns, onSource, onRetry, onRevise, busy, canAsk }) {
   return <section className="chat-thread" aria-label="Conversation">
     {turns.map(turn => <article className="turn" key={turn.id}>
-      <div className="user-message"><span className="sr-only">You asked </span>{turn.question}</div>
-      <div className="assistant-message"><span className="answer-mark"><BookOpen size={17} aria-hidden="true" /></span>
+      <h2 className="user-message" id={"question-" + turn.id} tabIndex={-1}>
+        <span className="sr-only">Question </span>{turn.question}
+      </h2>
+      <div className="assistant-message">
+        <BookOpen className="answer-mark" aria-hidden="true" />
         <div className="answer-content">
-          <strong className="answer-author">Folio</strong>
-          {turn.pending ? <Status>Looking through your library…</Status>
-            : turn.error ? <Status error onRetry={() => onRetry(turn)}>{turn.error}</Status>
-            : turn.answer.status === "no_evidence" ? <p className="claim">I couldn’t find enough evidence in your documents to answer that question.</p>
+          <p className="sr-only" role="status">{turn.pending ? "Waiting for an answer."
+            : turn.answer?.status === "answered" ? "Answer available."
+            : turn.answer?.status === "no_evidence" ? "Insufficient evidence. You can edit your question." : ""}</p>
+          {turn.pending ? <p className="pending-message">Waiting for an answer…</p>
+            : turn.error || turn.answer.status === "no_evidence" ? <>
+              {turn.error ? <Status error>{turn.error}</Status> : <p className="no-evidence">
+                The documents don’t provide enough evidence to answer this question. Try naming a document or adding a specific detail.
+              </p>}
+              <Recovery turn={turn} busy={busy} canAsk={canAsk} onRetry={() => onRetry(turn)} onRevise={onRevise} />
+            </>
             : <>
-              {turn.answer.claims.map((claim, i) => <p className="claim" key={i}>{claim.text}{" "}
-                {claim.sources.map(id => <button key={id} className="citation-chip" aria-label={`Inspect source ${id}`}
-                  onClick={() => onSource(turn.answer.sources.find(s => s.id === id))}>{id}</button>)}
+              {turn.answer.claims.map((claim, i) => <p className="claim" key={i}>{claim.text}
+                {claim.sources.map(id => {
+                  const passage = turn.answer.sources.find(source => source.id === id);
+                  return <button key={id} className="citation-chip"
+                    aria-label={["Open citation " + id, passage.source, passage.locator].join(", ")}
+                    onClick={event => onSource({ name: passage.source, passage }, event)}>{id}</button>;
+                })}
               </p>)}
-              <div className="reference-list" aria-label="Cited passages">
-                {turn.answer.sources.map(source => <button key={source.id} className="reference-chip"
-                  onClick={() => onSource(source)}><FileText size={14} aria-hidden="true" />{source.source} · {source.locator}</button>)}
-              </div>
             </>}
         </div>
       </div>
@@ -46,21 +84,30 @@ export function ChatThread({ turns, onSource, onRetry }) {
   </section>;
 }
 
-export function Composer({ text, setText, onSend, busy, inputRef }) {
-  return <footer className="composer-shell">
-    <form className="composer" onSubmit={event => { event.preventDefault(); onSend(); }}>
-      <textarea ref={inputRef} aria-label="Question about your documents" placeholder="Ask a question about your documents…"
-        rows={2} maxLength={8000} value={text} onChange={event => setText(event.target.value)}
+export function Composer({ text, setText, onSend, busy, inputRef, canAsk, mode }) {
+  return <form className="composer" onSubmit={event => { event.preventDefault(); onSend(); }}>
+    <label htmlFor="question">Your question</label>
+    <p className="field-help" id="question-help">Folio answers each question on its own.</p>
+    {mode && <p className="field-help request-note" id="request-note">
+      {mode === "hybrid"
+        ? "Hybrid search sends your question and document text to OpenAI for search and answers."
+        : "OpenAI receives your question and the passages selected for the answer."}
+    </p>}
+    <div className="question-field">
+      <textarea ref={inputRef} id="question" aria-describedby={mode ? "question-help request-note" : "question-help"}
+        rows={3} maxLength={8000} value={text} onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            if (!busy) onSend();
+            if (canAsk && !busy) onSend();
           }
         }} />
-      <button className="send-button" type="submit" disabled={busy || !text.trim()} aria-label="Send question">
-        <ArrowUp aria-hidden="true" size={20} />
-      </button>
-    </form>
-    <p className="composer-note"><Info size={13} aria-hidden="true" />Answers use passages from your reference files.</p>
-  </footer>;
+      <div className="composer-actions">
+        <span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span>
+        <button className="button primary" type="submit" disabled={!canAsk || busy || !text.trim()}>
+          {busy ? "Waiting…" : "Ask Folio"}
+        </button>
+      </div>
+    </div>
+  </form>;
 }

@@ -20,6 +20,8 @@ npm run build
 
 Describe the change and include the commands you ran. For retrieval changes, include a sample question and the passage that should be found. For answer-generation changes, include a case where the documents contain the answer and one where they lack the requested information. Use synthetic or redistributable material in tests.
 
-For a workspace change, open the production build locally and describe the user flow you checked. Include a screenshot if the layout or interactions changed. Update the README or linked guides when the quick start, model settings, supported inputs, or data sent to OpenAI change. Link dated model claims to the provider’s documentation so future contributors can check them.
+For a workspace change, record the user’s task and intended outcome first. Walk through the production build with a keyboard and a narrow viewport. Cover applicable loading, empty, error, and recovery states. Note whether answers came from a fixture or a live model, and refresh the README screenshot when it depicts a changed workflow. [Workspace review](guides/workspace-review.md)
+
+Update the README or linked guides when the quick start, model settings, supported inputs, or data sent to OpenAI change. Link dated model claims to the provider’s documentation.
 
 Use the [security reporting guidance](SECURITY.md) for sensitive findings.
