@@ -13,10 +13,10 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
-:where(button, input, textarea, a, [tabindex]):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+:where(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 button:disabled { opacity: .66; }
 svg.lucide { flex: none; width: 1.15rem; height: 1.15rem; stroke-width: 1.7; }
 .sr-only, .skip-link:not(:focus) {
@@ -64,6 +64,12 @@ svg.lucide { flex: none; width: 1.15rem; height: 1.15rem; stroke-width: 1.7; }
 .question-column { min-width: 0; }
 .composer label, .revision label, .filter-label { display: block; font-weight: 670; margin: 0 0 .38rem; }
 .composer label { font-size: 1.2rem; }
+.model-choice { margin-bottom: 1.2rem; }
+.model-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; }
+.model-choice select {
+  width: min(100%, 22rem); min-height: 2.75rem; padding: .45rem .6rem;
+  border: 1px solid #8e929a; border-radius: .35rem; background: var(--panel);
+}
 .field-help { margin: 0 0 .8rem; color: var(--muted); line-height: 1.4; }
 .request-note { font-size: .9rem; }
 .question-field { background: var(--panel); border: 1px solid #a4a7ac; border-radius: .55rem; padding: .55rem; }
@@ -90,6 +96,7 @@ svg.lucide { flex: none; width: 1.15rem; height: 1.15rem; stroke-width: 1.7; }
 .chat-thread { margin-bottom: 1.75rem; }
 .turn { border-bottom: 1px solid var(--line); padding: 0 0 1.3rem; margin: 0 0 1.3rem; }
 .user-message { margin: 0 0 .78rem; font-size: clamp(1.12rem, 2vw, 1.4rem); line-height: 1.32; font-weight: 700; overflow-wrap: anywhere; white-space: pre-wrap; }
+.turn-model { margin: -.42rem 0 .7rem; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .assistant-message { display: flex; align-items: flex-start; gap: .7rem; line-height: 1.55; }
 .answer-mark { margin-top: .26rem; }
 .answer-content { min-width: 0; flex: 1; }

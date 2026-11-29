@@ -1,4 +1,4 @@
-# Folio · Custom Knowledge ChatGPT
+# Folio · Custom Knowledge Workspace
 
 Folio helps people working with a local document collection find facts and check the evidence. Browse your files, ask a question, and open a citation to read the passage behind the answer.
 
@@ -25,6 +25,7 @@ PASS  Which constellations are visible from Antarctica? -> no match
 
 - Filter documents by filename and read indexed Markdown, plain text, JSON, and text-based PDFs. PDF citations include the page number.
 - Inspect a cited passage or read the rest of its document. Folio verifies that each citation refers to a retrieved passage. Use the passage to judge whether it supports the claim.
+- Choose an OpenAI, Claude, Gemini, or local Ollama model for each question. Folio shows the destination before sending and records the model beside the answer.
 - Edit a question after an insufficient-evidence response, or retry a failed request. Drafts and conversations stay in the current browser tab.
 
 ## Quick start
@@ -46,7 +47,7 @@ npm --prefix web run build
 python app.py
 ```
 
-Open the URL printed by the server and choose **Source library** to see two sample documents. Browsing works without a key in the default retrieval mode. To enable answers, copy `.env.example` to `.env.local`, set `OPENAI_API_KEY`, and restart the server. Select a sample question to put it in the editor, then choose **Ask Folio**. [Default localhost URL](http://127.0.0.1:8000) · [Example configuration](.env.example)
+Open the URL printed by the server and choose **Source library** to see two sample documents. To enable answers, copy `.env.example` to `.env.local`, set a provider key or an installed Ollama model, and restart the server. Choose an **Answer model**, select a sample question, and choose **Ask Folio**. [Default localhost URL](http://127.0.0.1:8000) · [Example configuration](.env.example) · [Provider setup](guides/operations.md#configuring-answer-models)
 
 ## Prerequisites and compatibility
 
@@ -54,9 +55,8 @@ Open the URL printed by the server and choose **Source library** to see two samp
 | --- | --- |
 | Python | 3.11, 3.12, or 3.13. The backend dependency pins are in [requirements.txt](requirements.txt). |
 | Node.js and npm | Node 22.12+ on the 22.x line, or Node 24 LTS. Install the frontend dependencies with the checked-in [npm lockfile](web/package-lock.json). |
-| OpenAI API | A project key with access to the configured answer model. Hybrid mode also requires access to the embedding model. |
-
-Folio defaults to `gpt-6.2-sol`. Set `OPENAI_MODEL=gpt-6.2-astra` to try a more capable reasoning model on harder questions. OpenAI released both API models on November 17, 2026. [API changelog](https://developers.openai.com/api/docs/changelog) · [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
+| Answer model | A provider key with access to a model that supports structured JSON, or a running Ollama server with a compatible local model. |
+| Hybrid retrieval | An OpenAI API key for embeddings. The default keyword retrieval works locally. |
 
 ## Architecture
 
@@ -66,7 +66,7 @@ flowchart LR
     Corpus[Document folder] --> Search[Local passage index and ranking]
     API --> Search
     Search -. Hybrid mode .-> Embeddings[OpenAI Embeddings API]
-    Search --> Model[OpenAI Responses API]
+    Search --> Model[Selected answer model]
     Model --> Citations[Citation ID validation]
     Citations --> API
 ```
@@ -87,9 +87,9 @@ For frontend changes, build the app and exercise the affected workflow in a brow
 
 ## Configuration and security
 
-Point `KNOWLEDGE_DIR` at your collection and restart. The server binds to loopback, and anyone who can reach the local service can read the corpus. Keep the API key in the server environment or Git-ignored `.env.local`.
+Point `KNOWLEDGE_DIR` at your collection and restart. The server binds to loopback, and anyone who can reach the local service can read the corpus. Keep provider keys in the server environment or Git-ignored `.env.local`.
 
-In lexical mode, answer generation sends the current question, source locators, and selected passages to OpenAI. In hybrid mode, Folio also sends uncached passage text and each search query to the Embeddings API. The API key belongs in the server environment. [Settings and cache lifecycle](guides/operations.md#configuration) · [Security](SECURITY.md)
+Folio sends the current question, source locators, and selected passages to the chosen answer model. With keyword retrieval and a local-only Ollama setup, the workflow stays on your computer. Hybrid retrieval separately sends uncached passages and search queries to the OpenAI embeddings endpoint, regardless of the selected answer model. [Settings and cache lifecycle](guides/operations.md#configuration) · [Security](SECURITY.md)
 
 ## Documentation and support
 

@@ -71,6 +71,7 @@ export default function App() {
   const [chats, setChats] = useState([]);
   const [active, setActive] = useState(0);
   const [drafts, setDrafts] = useState({});
+  const [selectedId, setSelectedId] = useState(null);
   const [selection, setSelection] = useState(null);
   const input = useRef(null);
   const heading = useRef(null);
@@ -84,8 +85,11 @@ export default function App() {
   const busy = turns.some(turn => turn.pending);
   const draft = drafts[active] || "";
   const documents = workspace?.documents || [];
+  const models = workspace?.models || [];
+  const selectedModel = models.find(model => model.id === selectedId) ??
+    models.find(model => model.id === workspace?.default_model_id);
   const loading = !workspace && !workspaceError;
-  const canAsk = Boolean(workspace?.configured && documents.length);
+  const canAsk = Boolean(workspace?.configured && selectedModel && documents.length);
   const recent = [...chats, ...Object.entries(drafts)
     .filter(([id, value]) => value.trim() && !chats.some(chat => chat.id === Number(id)))
     .map(([id, value]) => ({ id: Number(id), title: "Draft · " + value.trim() }))].sort((a, b) => b.id - a.id);
@@ -139,16 +143,17 @@ export default function App() {
     }));
   }
 
-  async function send(question, retryId) {
+  async function send(question, priorTurn) {
     question = question.trim();
-    if (!question || !canAsk || inFlight.current.has(active)) return;
+    const choice = priorTurn ? models.find(model => model.id === priorTurn.model.id) : selectedModel;
+    if (!question || !canAsk || !choice || inFlight.current.has(active)) return;
     const chatId = active;
-    const turnId = retryId ?? ++nextId.current;
+    const turnId = priorTurn?.id ?? ++nextId.current;
     inFlight.current.add(chatId);
-    const turn = { id: turnId, question, pending: true, error: "", answer: null };
+    const turn = { id: turnId, question, model: choice, pending: true, error: "", answer: null };
     if (!current) {
       setChats(old => [{ id: chatId, title: question, turns: [turn] }, ...old]);
-    } else if (retryId !== undefined) {
+    } else if (priorTurn) {
       updateTurn(chatId, turnId, turn);
     } else {
       setChats(old => old.map(chat => chat.id === chatId ? { ...chat, turns: [...chat.turns, turn] } : chat));
@@ -159,7 +164,7 @@ export default function App() {
       const answer = await requestJson("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, model_id: choice.id }),
       });
       updateTurn(chatId, turnId, { pending: false, answer });
     } catch (error) {
@@ -206,12 +211,14 @@ export default function App() {
               {workspaceError && <Status error action="Reload workspace" onAction={retryWorkspace}>{workspaceError}</Status>}
               {workspace && !documents.length &&
                 <Status action="Check again" onAction={retryWorkspace}>Add a document to your knowledge folder and restart Folio.</Status>}
-              {workspace && documents.length > 0 && !workspace.configured &&
-                <Status action="Check again" onAction={retryWorkspace}>Answering requires an OpenAI API key. Add it to <code>.env.local</code> and restart Folio. You can still read documents and write a draft.</Status>}
+              {workspace?.setup_message && documents.length > 0 &&
+                <Status action="Check again" onAction={retryWorkspace}>{workspace.setup_message} You can still read documents and write a draft.</Status>}
               {lastTurn && <ChatThread turns={turns} onSource={openSource}
-                onRetry={turn => send(turn.question, turn.id)} onRevise={send} busy={busy} canAsk={canAsk} />}
+                onRetry={turn => send(turn.question, turn)} onRevise={send} busy={busy} canAsk={canAsk}
+                models={models} selectedModel={selectedModel} mode={workspace?.mode} />}
               <Composer text={draft} setText={setDraft} onSend={askDraft} busy={busy}
-                inputRef={input} canAsk={canAsk} mode={workspace?.mode} />
+                inputRef={input} canAsk={canAsk} mode={workspace?.mode}
+                models={models} selectedModel={selectedModel} onModelChange={setSelectedId} onReload={retryWorkspace} />
               {!lastTurn && <QuestionStart documents={documents} canAsk={canAsk} hasDraft={Boolean(draft.trim())}
                 onPick={question => { setDraft(question); focusComposer(); }} />}
             </div>

@@ -6,7 +6,7 @@ This review applies the supplied Human-Centered Application Design Standard v1.0
 
 | Task | What successful completion looks like | Standard checks |
 | --- | --- | --- |
-| Ask a question | A sample fills the editor without submitting. The user can review the text and see what will be sent to OpenAI before submitting. A pending request stays distinct from an answer. | TASK-01, COPY-04, INT-01, INT-03, AI-01 |
+| Ask a question | A sample fills the editor without submitting. The user can choose a model and review where the question and passages will be sent. A pending request stays distinct from an answer. | TASK-01, COPY-04, INT-01, INT-03, AI-01 |
 | Verify a claim | The citation opens the named file’s exact passage and offers the rest of the indexed document. Closing returns focus to the triggering control. | TASK-03, AI-02, A11Y-01, A11Y-02 |
 | Recover and continue | No evidence offers editing. A failed request offers retry with the same text. A failed document expansion leaves the original citation available. Switching views preserves drafts and pending work in the tab. | INT-04, INT-05, INT-08, AI-04, AI-06 |
 | Find and read a document | Filename filtering shows a match count or a clear-search action. Reading remains available in lexical mode without an API key. Empty collections explain how to add a file. | INT-06, VIS-06, A11Y-05 |
@@ -36,4 +36,4 @@ The Chromium walkthrough passed at 1,600 and 320 CSS pixels using the shipped co
 
 At 320 CSS pixels, the question field and sample questions fit in a single column. The navigation menu opens from the header.
 
-![Folio’s mobile question editor showing the data disclosure, Ask Folio button and sample questions](assets/folio-mobile.png)
+![Folio’s mobile question editor with Ollama selected and a disclosure that identifies the local destination](assets/folio-mobile.png)
