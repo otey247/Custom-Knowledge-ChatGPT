@@ -31,3 +31,9 @@ Use the two shipped repair café files and the production build in the [quick st
 6. Launch lexical mode without a key, then repeat with an empty known directory. Check that the setup or empty state explains the next step before enabling answers.
 
 The Chromium walkthrough passed at 1,600 and 320 CSS pixels using the shipped collection, a delayed answer fixture, and injected request failures. The checks confirmed one request after a double submission, focus restoration after closing a source, visible focus in forced colors, and no horizontal overflow at 200% text size on the desktop layout. The run did not measure model accuracy, screen-reader output, cross-browser behavior, or usability with representative readers.
+
+## Mobile screenshot
+
+At 320 CSS pixels, the question field and sample questions fit in a single column. The navigation menu opens from the header.
+
+![Folio’s mobile question editor showing the data disclosure, Ask Folio button and sample questions](assets/folio-mobile.png)

@@ -6,6 +6,8 @@ Folio helps people working with a local document collection find facts and check
 
 ![Folio shows the parts bin answer RC-17, its numbered citation, and the supporting passage from workshop-notes.txt](guides/assets/folio-workspace.webp)
 
+[See the mobile question composer](guides/workspace-review.md#mobile-screenshot)
+
 Ask **“What is the label on the orange parts bin?”** using the sample repair café documents. The supporting passage in `workshop-notes.txt`, chunk 1, gives the label **RC-17**. The screenshot shows the running app with a repeatable sample response. [Read the workshop notes](docs/workshop-notes.txt)
 
 You can reproduce the retrieval step without an API key.
